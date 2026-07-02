@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Instructor Dashboard — EduLive</title>
+  <link rel="stylesheet" href="/static/style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+</head>
+<body class="instructor-body">
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">🎓</span>
+        <span class="logo-text">EduLive</span>
+        <span class="role-tag">Instructor</span>
+      </div>
+      <div class="header-right">
+        <span class="refresh-badge" id="refresh-badge">⏱ Next refresh in <span id="countdown">30</span>s</span>
+        <button class="btn btn-sm btn-outline" id="manual-refresh">↻ Refresh Now</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main ── -->
+  <main class="instructor-main">
+
+    <!-- Summary Banner -->
+    <section class="summary-banner">
+      <div class="summary-stat">
+        <div class="summary-val" id="total-students">0</div>
+        <div class="summary-lbl">Students Online</div>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-stat">
+        <div class="summary-val green-text" id="engaged-count">0</div>
+        <div class="summary-lbl">Engaged ≥ 75</div>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-stat">
+        <div class="summary-val yellow-text" id="distracted-count">0</div>
+        <div class="summary-lbl">Distracted 40–74</div>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-stat">
+        <div class="summary-val red-text" id="disengaged-count">0</div>
+        <div class="summary-lbl">Disengaged &lt; 40</div>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-stat">
+        <div class="summary-val" id="avg-score">—</div>
+        <div class="summary-lbl">Class Avg Score</div>
+      </div>
+    </section>
+
+    <!-- Student Grid -->
+    <section class="students-section">
+      <div class="section-header">
+        <h2 class="section-title">Student Engagement</h2>
+        <span class="last-updated" id="last-updated-text">Waiting for first score cycle...</span>
+      </div>
+      <div id="students-grid" class="students-grid">
+        <div class="empty-state">
+          <div class="empty-icon">📡</div>
+          <div class="empty-title">No students connected yet</div>
+          <div class="empty-sub">Open <a href="/student" target="_blank">/student</a> in another tab to begin</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Legend -->
+    <section class="legend">
+      <div class="legend-item"><span class="legend-dot green-bg"></span> Engaged (≥ 75)</div>
+      <div class="legend-item"><span class="legend-dot yellow-bg"></span> Distracted (40–74)</div>
+      <div class="legend-item"><span class="legend-dot red-bg"></span> Disengaged (&lt; 40)</div>
+    </section>
+
+  </main>
+
+  <!-- ── JavaScript ─────────────────────────────────────────────────── -->
+  <script>
+    const REFRESH_INTERVAL = 30; // seconds
+    let countdown = REFRESH_INTERVAL;
+
+    // ── Score Fetch ───────────────────────────────────────────────────
+    function getScoreColor(score) {
+      if (score >= 75) return "green";
+      if (score >= 40) return "yellow";
+      return "red";
+    }
+
+    function getScoreEmoji(score) {
+      if (score >= 75) return "😊";
+      if (score >= 40) return "😐";
+      return "😟";
+    }
+
+    function getScoreLabel(score) {
+      if (score >= 75) return "Engaged";
+      if (score >= 40) return "Distracted";
+      return "Disengaged";
+    }
+
+    function buildScoreBar(score, color) {
+      return `<div class="score-bar-track">
+                <div class="score-bar-fill ${color}-fill" style="width:${score}%"></div>
+              </div>`;
+    }
+
+    function renderStudents(data) {
+      const grid = document.getElementById("students-grid");
+      const entries = Object.entries(data);
+
+      // Update summary
+      document.getElementById("total-students").textContent = entries.length;
+      const engaged    = entries.filter(([,v]) => v.score >= 75).length;
+      const distracted = entries.filter(([,v]) => v.score >= 40 && v.score < 75).length;
+      const disengaged = entries.filter(([,v]) => v.score < 40).length;
+      const avgScore   = entries.length ? (entries.reduce((s,[,v])=>s+v.score,0)/entries.length).toFixed(1) : "—";
+
+      document.getElementById("engaged-count").textContent    = engaged;
+      document.getElementById("distracted-count").textContent = distracted;
+      document.getElementById("disengaged-count").textContent = disengaged;
+      document.getElementById("avg-score").textContent        = avgScore !== "—" ? avgScore : "—";
+
+      if (entries.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📡</div>
+            <div class="empty-title">No students connected yet</div>
+            <div class="empty-sub">Open <a href="/student" target="_blank">/student</a> in another tab to begin</div>
+          </div>`;
+        return;
+      }
+
+      // Sort by score descending
+      entries.sort(([,a],[,b]) => b.score - a.score);
+
+      grid.innerHTML = entries.map(([sid, info]) => {
+        const color = getScoreColor(info.score);
+        const emoji = getScoreEmoji(info.score);
+        const label = getScoreLabel(info.score);
+        const updated = info.last_updated
+          ? new Date(info.last_updated * 1000).toLocaleTimeString()
+          : "—";
+
+        return `
+          <div class="student-card ${color}-card">
+            <div class="card-top">
+              <div class="student-avatar ${color}-avatar">${emoji}</div>
+              <div class="student-info">
+                <div class="student-name">${sid}</div>
+                <div class="student-updated">Updated: ${updated}</div>
+              </div>
+              <div class="score-badge ${color}-badge">${info.score}</div>
+            </div>
+            ${buildScoreBar(info.score, color)}
+            <div class="status-label ${color}-text">${label}</div>
+          </div>`;
+      }).join("");
+
+      // Update timestamp
+      document.getElementById("last-updated-text").textContent
+        = "Last updated: " + new Date().toLocaleTimeString();
+    }
+
+    async function fetchScores() {
+      try {
+        const res = await fetch("/api/engagement");
+        const data = await res.json();
+        renderStudents(data);
+      } catch (e) {
+        console.error("Failed to fetch scores:", e);
+      }
+    }
+
+    // ── Countdown Timer ───────────────────────────────────────────────
+    function resetCountdown() {
+      countdown = REFRESH_INTERVAL;
+      document.getElementById("countdown").textContent = countdown;
+    }
+
+    function tick() {
+      countdown--;
+      if (countdown <= 0) {
+        fetchScores();
+        resetCountdown();
+      } else {
+        document.getElementById("countdown").textContent = countdown;
+      }
+    }
+
+    // ── Manual Refresh ────────────────────────────────────────────────
+    document.getElementById("manual-refresh").addEventListener("click", () => {
+      fetchScores();
+      resetCountdown();
+    });
+
+    // ── Init ──────────────────────────────────────────────────────────
+    fetchScores();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>

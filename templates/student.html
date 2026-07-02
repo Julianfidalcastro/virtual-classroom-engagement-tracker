@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Virtual Classroom — Student</title>
+  <link rel="stylesheet" href="/static/style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+</head>
+<body class="student-body">
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">🎓</span>
+        <span class="logo-text">EduLive</span>
+      </div>
+      <div class="student-badge">
+        <span class="dot green"></span>
+        <span id="student-id-display">Connecting...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main Layout ── -->
+  <main class="student-main">
+
+    <!-- Left: Video + Chat -->
+    <section class="video-section">
+      <div class="video-card">
+        <div class="video-label">📺 Live Lecture</div>
+        <div class="video-wrapper">
+          <iframe width="560" height="315" src="https://www.youtube.com/embed/Gd_nOLvKYSQ?si=vQfBZxQUOjDUluEu" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        </div>
+      </div>
+
+      <!-- Chat Box -->
+      <div class="chat-card">
+        <div class="chat-label">💬 Class Chat</div>
+        <div id="chat-log" class="chat-log">
+          <div class="chat-msg system">Welcome to the class! Feel free to ask questions.</div>
+        </div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input" class="chat-input" placeholder="Type a message..." maxlength="200"/>
+          <button id="chat-send" class="btn btn-primary">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Sidebar -->
+    <aside class="sidebar">
+
+      <!-- Status Card -->
+      <div class="sidebar-card status-card">
+        <div class="sidebar-card-title">📡 Your Session</div>
+        <div class="stat-row">
+          <span class="stat-label">Events sent</span>
+          <span class="stat-value" id="event-count">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Status</span>
+          <span class="stat-value" id="status-text">Active</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Tab visible</span>
+          <span class="stat-value" id="tab-status">Yes</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="activity-bar" style="width:0%"></div>
+        </div>
+        <div class="progress-label">Activity Level</div>
+      </div>
+
+      <!-- Poll Card -->
+      <div class="sidebar-card poll-card">
+        <div class="sidebar-card-title">📊 Instructor Poll</div>
+        <p class="poll-question">Is the lecture pace too fast?</p>
+        <button id="poll-btn" class="btn btn-poll">
+          ✅ Answer Poll
+        </button>
+        <p id="poll-status" class="poll-status"></p>
+      </div>
+
+      <!-- Tips Card -->
+      <div class="sidebar-card tips-card">
+        <div class="sidebar-card-title">💡 Engagement Tips</div>
+        <ul class="tips-list">
+          <li>Stay on this tab during lecture</li>
+          <li>Respond to polls promptly</li>
+          <li>Use the chat to ask questions</li>
+          <li>Take notes by typing below</li>
+        </ul>
+      </div>
+
+      <!-- Notes -->
+      <div class="sidebar-card notes-card">
+        <div class="sidebar-card-title">📝 Quick Notes</div>
+        <textarea id="notes-area" class="notes-area" placeholder="Jot down key points..."></textarea>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- ── JavaScript ────────────────────────────────────────────────────── -->
+  <script>
+    // ── Student Identity ─────────────────────────────────────────────────
+    const STUDENT_ID = "student_" + Math.floor(Math.random() * 9000 + 1000);
+    document.getElementById("student-id-display").textContent = STUDENT_ID;
+
+    // ── Event Queue ──────────────────────────────────────────────────────
+    let eventQueue = [];
+    let eventCount = 0;
+    let activityLevel = 0; // rolling activity measure for progress bar
+
+    function queueEvent(type) {
+      eventQueue.push({ student_id: STUDENT_ID, event_type: type, timestamp: Date.now() / 1000 });
+      eventCount++;
+      activityLevel = Math.min(100, activityLevel + 4);
+      document.getElementById("event-count").textContent = eventCount;
+      document.getElementById("activity-bar").style.width = activityLevel + "%";
+    }
+
+    // ── Event Listeners ──────────────────────────────────────────────────
+    let lastMouse = 0;
+    document.addEventListener("mousemove", () => {
+      const now = Date.now();
+      if (now - lastMouse > 500) { // throttle to once per 500ms
+        queueEvent("mousemove");
+        lastMouse = now;
+      }
+    });
+
+    document.addEventListener("keydown", () => queueEvent("keydown"));
+
+    let lastScroll = 0;
+    window.addEventListener("scroll", () => {
+      const now = Date.now();
+      if (now - lastScroll > 500) {
+        queueEvent("scroll");
+        lastScroll = now;
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      const visible = document.visibilityState === "visible";
+      document.getElementById("tab-status").textContent = visible ? "Yes" : "No";
+      document.getElementById("tab-status").style.color = visible ? "var(--green)" : "var(--red)";
+      queueEvent(visible ? "tab_focus" : "tab_blur");
+    });
+
+    // ── Batch Send Events (every 2 seconds) ──────────────────────────────
+    setInterval(() => {
+      if (eventQueue.length === 0) {
+        activityLevel = Math.max(0, activityLevel - 5);
+        document.getElementById("activity-bar").style.width = activityLevel + "%";
+        return;
+      }
+      const batch = [...eventQueue];
+      eventQueue = [];
+
+      // Send each event individually (simple approach)
+      batch.forEach(ev => {
+        fetch("/api/event", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(ev)
+        }).catch(() => {});
+      });
+
+      activityLevel = Math.max(0, activityLevel - 2);
+      document.getElementById("activity-bar").style.width = activityLevel + "%";
+    }, 2000);
+
+    // ── Poll Button ───────────────────────────────────────────────────────
+    const pollBtn = document.getElementById("poll-btn");
+    const pollStatus = document.getElementById("poll-status");
+
+    pollBtn.addEventListener("click", () => {
+      fetch("/api/poll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student_id: STUDENT_ID })
+      }).then(() => {
+        pollBtn.disabled = true;
+        pollBtn.textContent = "✅ Responded!";
+        pollBtn.classList.add("btn-responded");
+        pollStatus.textContent = "Response recorded!";
+        pollStatus.style.color = "var(--green)";
+        // Re-enable after 30s for next poll cycle
+        setTimeout(() => {
+          pollBtn.disabled = false;
+          pollBtn.textContent = "✅ Answer Poll";
+          pollBtn.classList.remove("btn-responded");
+          pollStatus.textContent = "";
+        }, 30000);
+      }).catch(() => {
+        pollStatus.textContent = "Error sending response.";
+        pollStatus.style.color = "var(--red)";
+      });
+    });
+
+    // ── Chat ──────────────────────────────────────────────────────────────
+    const chatInput = document.getElementById("chat-input");
+    const chatLog   = document.getElementById("chat-log");
+    const chatSend  = document.getElementById("chat-send");
+    let lastChatTimestamp = 0; // prevent duplicate renders
+
+    function sendChat() {
+      const msg = chatInput.value.trim();
+      if (!msg) return;
+      
+      // Clear input and queue event
+      chatInput.value = "";
+      queueEvent("chat_send");
+      
+      // Send to global chat API
+      fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student_id: STUDENT_ID, message: msg })
+      }).then(() => {
+        fetchChats(); // trigger immediate refresh
+      }).catch(err => console.error("Chat send error:", err));
+    }
+
+    chatSend.addEventListener("click", sendChat);
+    chatInput.addEventListener("keydown", e => { if (e.key === "Enter") sendChat(); });
+
+    // Fetch global chats
+    function fetchChats() {
+      fetch("/api/chat")
+        .then(res => res.json())
+        .then(data => {
+          if (!data.chats || data.chats.length === 0) return;
+          
+          // Check if there are new messages based on the timestamp of the last message
+          const latestMsg = data.chats[data.chats.length - 1];
+          if (latestMsg.timestamp <= lastChatTimestamp) return;
+          
+          // Re-render the chat log
+          chatLog.innerHTML = `<div class="chat-msg system">Welcome to the class! Feel free to ask questions.</div>`;
+          
+          data.chats.forEach(chat => {
+            const div = document.createElement("div");
+            const isSelf = chat.student_id === STUDENT_ID;
+            div.className = `chat-msg ${isSelf ? 'self' : ''}`;
+            
+            // Format time
+            const d = new Date(chat.timestamp * 1000);
+            const timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit"});
+            
+            div.innerHTML = `<span style="font-size:10px; opacity:0.6">[${timeStr}]</span> <b>${chat.student_id}</b>: ${chat.message}`;
+            chatLog.appendChild(div);
+          });
+          
+          lastChatTimestamp = latestMsg.timestamp;
+          chatLog.scrollTop = chatLog.scrollHeight;
+        })
+        .catch(err => console.error("Chat fetch error:", err));
+    }
+
+    // Refresh chats every 2 seconds
+    setInterval(fetchChats, 2000);
+    fetchChats();
+
+    // ── Notes Listener ───────────────────────────────────────────────────
+    document.getElementById("notes-area").addEventListener("keydown", () => queueEvent("keydown"));
+  </script>
+</body>
+</html>

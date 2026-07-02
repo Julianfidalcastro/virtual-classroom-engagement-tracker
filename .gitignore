@@ -1,0 +1,25 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Python caching
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE and OS files
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Large ML data/models (keep rf_model.pkl since it's small < 1MB, but ignore temporary comparison outputs if needed)
+# model_comparison_plot.png and engagement_results.csv are good to keep for the portfolio/README.

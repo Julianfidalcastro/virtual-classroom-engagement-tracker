@@ -1,0 +1,46 @@
+flowchart TD
+    %% Global Styling
+    classDef default fill:#ffffff,stroke:#333,stroke-width:1px;
+    classDef header fill:#f9f9f9,stroke:#333,stroke-width:2px,font-weight:bold;
+
+    %% 1. Data Collection
+    DC["<b>VIRTUAL CLASSROOM DATA COLLECTION</b><br/>(Keyboard Events, Mouse Moves, Scroll Actions, Poll Responses)"]
+    class DC header;
+
+    %% 2. Data Preprocessing
+    subgraph Preprocessing ["DATA PREPROCESSING"]
+        direction LR
+        P1["TIME WINDOWING<br/>(30s Sliding Window)"] --> P2["EVENT PRUNING<br/>(Memory Cleanup)"]
+        P2 --> P3["BUCKET FILTERING<br/>(Active vs Idle Check)"]
+    end
+
+    %% 3. Feature Extraction
+    FE["<b>FEATURE EXTRACTION</b><br/>(Active Ratio, Events/Min, Avg Idle Gap, Burstiness, Poll Response)"]
+    class FE header;
+
+    %% 4. ML Model
+    subgraph Model ["RANDOM FOREST ENSEMBLE MODEL"]
+        direction LR
+        DT1["Decision Tree 1"] --- DT2["Decision Tree 2"]
+        DT2 --- DT3["Decision Tree ...n"]
+        DT3 --> Vote["Majority Voting / Probability Averaging"]
+    end
+
+    %% 5. Evaluation
+    EV["<b>MODEL EVALUATION</b><br/>(Accuracy, Precision, Recall, AUC Score, Confusion Matrix)"]
+    class EV header;
+
+    %% 6. Output
+    subgraph Output ["DIAGNOSIS OUTPUT"]
+        direction LR
+        O1[Engaged Student]
+        O2[Passive Student]
+        O3[Anomaly / Fake Activity]
+    end
+
+    %% Flow connections
+    DC --> Preprocessing
+    Preprocessing --> FE
+    FE --> Model
+    Model --> EV
+    EV --> Output
